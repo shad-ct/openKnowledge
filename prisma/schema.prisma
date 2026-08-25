@@ -1,0 +1,183 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Work {
+  id              String           @id @default(cuid())
+  title           String
+  subtitle        String?
+  description     String?
+  abstract        String?
+  aiSummary       String?
+  type            String           // "PAPER", "BOOK", "ESSAY", etc.
+  publicationDate DateTime?
+  language        String?
+  publisher       String?
+  journal         String?
+  volume          String?
+  issue           String?
+  pages           String?
+  doi             String?          @unique
+  isbn            String?          @unique
+  arxivId         String?
+  pmid            String?
+  pmcid           String?
+  openAccess      Boolean          @default(false)
+  oaStatus        String?
+  canonicalUrl    String?
+  coverUrl        String?
+  citationCount   Int              @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([citationCount])
+  @@index([createdAt])
+
+  authors         Author[]         @relation("WorkAuthors")
+  topics          Topic[]          @relation("WorkTopics")
+  categories      Category[]       @relation("WorkCategories")
+  
+  // Self-referencing many-to-many relationship for citations
+  references      Work[]           @relation("WorkCitations")
+  referencedBy    Work[]           @relation("WorkCitations")
+
+  accessLocations AccessLocation[]
+  sourceRecords   SourceRecord[]
+  libraryEntries  LibraryEntry[]
+  collections     Collection[]     @relation("CollectionWorks")
+  reviews         Review[]
+  ratings         Rating[]
+  history         ReadingHistory[]
+}
+
+model Author {
+  id                String   @id @default(cuid())
+  name              String
+  orcid             String?
+  openAlexId        String?  @unique
+  semanticScholarId String?
+  bio               String?
+  avatarUrl         String?
+  works             Work[]   @relation("WorkAuthors")
+}
+
+model Topic {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  works       Work[]   @relation("WorkTopics")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  works       Work[]   @relation("WorkCategories")
+}
+
+model SourceRecord {
+  id          String   @id @default(cuid())
+  source      String   // "OPENALEX", "CROSSREF", etc.
+  externalId  String
+  externalUrl String?
+  rawMetadata String   // stringified JSON
+  workId      String
+  work        Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+}
+
+model AccessLocation {
+  id           String   @id @default(cuid())
+  workId       String
+  work         Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  source       String   // "PUBLISHER", "ARXIV", etc.
+  url          String
+  pdfUrl       String?
+  type         String
+  isOpenAccess Boolean  @default(false)
+  license      String?
+  version      String?
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  password       String?
+  username       String           @unique
+  name           String?
+  avatarUrl      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  
+  libraryEntries LibraryEntry[]
+  collections    Collection[]
+  reviews        Review[]
+  ratings        Rating[]
+  history        ReadingHistory[]
+}
+
+model LibraryEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId    String
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  status    String   // "WANT_TO_READ", "READING", "FINISHED", "SAVED"
+  addedAt   DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, workId])
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  works       Work[]   @relation("CollectionWorks")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId    String
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, workId])
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId    String
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  value     Int      // 1-10 or 1-5 scale
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, workId])
+}
+
+model ReadingHistory {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId     String
+  work       Work      @relation(fields: [workId], references: [id], onDelete: Cascade)
+  progress   Int       // percentage 0-100
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+}
